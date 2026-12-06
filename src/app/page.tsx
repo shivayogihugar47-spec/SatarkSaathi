@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { Suspense } from "react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -13,8 +14,16 @@ import {
   TriangleAlert,
 } from "lucide-react";
 import { Navbar } from "@/components/navbar";
+import {
+  FraudNewsDesk,
+  FraudNewsDeskSkeleton,
+} from "@/components/home/fraud-news-desk";
 import { Button } from "@/components/ui/button";
 import { getServerSession } from "@/lib/auth-helpers";
+import {
+  getLatestFraudNews,
+  type FraudNewsArticle,
+} from "@/lib/fraud-news";
 
 export const dynamic = "force-dynamic";
 
@@ -72,7 +81,43 @@ const SCAM_BRIEFS = [
   },
 ];
 
+const GOLDEN_HOUR_STEPS = [
+  {
+    number: "01",
+    label: "CONTAIN",
+    title: "Contact your bank",
+    detail:
+      "Use the number in your official bank app or on your card. Ask about blocking access and reporting an unauthorized transaction.",
+    icon: Landmark,
+  },
+  {
+    number: "02",
+    label: "REPORT",
+    title: "Reach the right channel",
+    detail:
+      "For financial cyber fraud, call 1930 and file at cybercrime.gov.in. Keep the acknowledgement number.",
+    icon: PhoneCall,
+  },
+  {
+    number: "03",
+    label: "PRESERVE",
+    title: "Keep the evidence",
+    detail:
+      "Save transaction references, screenshots, messages, and call details. Don’t delete the conversation.",
+    icon: LockKeyhole,
+  },
+  {
+    number: "04",
+    label: "FOLLOW THROUGH",
+    title: "Build your recovery case",
+    detail:
+      "Get a guided checklist, useful scripts, and a print-ready evidence pack based on what happened.",
+    icon: Clock3,
+  },
+];
+
 export default async function HomePage() {
+  const newsPromise: Promise<FraudNewsArticle[]> = getLatestFraudNews();
   const session = await getServerSession();
   const user = session?.user
     ? {
@@ -207,6 +252,10 @@ export default async function HomePage() {
             </div>
           </header>
         </div>
+
+        <Suspense fallback={<FraudNewsDeskSkeleton />}>
+          <FraudNewsDesk articlesPromise={newsPromise} />
+        </Suspense>
 
         <section className="mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20">
           <div className="grid gap-8 lg:grid-cols-[0.72fr_1.28fr] lg:gap-14">
@@ -528,51 +577,108 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <section className="bg-[#102942] text-white">
-          <div className="mx-auto grid max-w-7xl gap-8 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1fr_auto] lg:items-center">
-            <div className="max-w-3xl">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#ff9292]">
-                Breaking glass? Report first.
-              </p>
-              <h2 className="mt-3 font-serif text-3xl font-bold leading-tight tracking-[-0.035em] sm:text-4xl">
-                Money sent? Call 1930 now.
-              </h2>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-200">
-                Contact your bank immediately, call the national cyber fraud
-                helpline, and file a complaint at cybercrime.gov.in. Keep
-                transaction IDs and report acknowledgement numbers. Fast
-                reporting can help the response; recovery is never guaranteed.
-              </p>
-            </div>
-            <div className="flex flex-col gap-3 sm:flex-row lg:flex-col">
-              <Button
-                size="lg"
-                variant="destructive"
-                className="h-12 justify-between rounded-md px-5"
-                asChild
-              >
-                <a href="tel:1930">
-                  <span className="inline-flex items-center gap-2">
-                    <PhoneCall className="h-4 w-4" />
-                    Call 1930
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
-                </a>
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                className="h-12 justify-between rounded-md border-white/30 bg-transparent px-5 text-white hover:bg-white/10 hover:text-white"
-                asChild
-              >
-                <Link href="/cases/new">
-                  <span className="inline-flex items-center gap-2">
-                    <Clock3 className="h-4 w-4" />
-                    Start recovery steps
-                  </span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
+        <section
+          aria-labelledby="golden-hour-title"
+          className="bg-[#102942] text-white"
+        >
+          <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+            <div className="grid overflow-hidden border border-white/20 lg:grid-cols-[0.88fr_1.12fr]">
+              <div className="flex flex-col justify-between border-b border-white/20 bg-[#0f4c81]/25 p-6 sm:p-9 lg:border-b-0 lg:border-r">
+                <div>
+                  <p className="font-mono text-[10px] font-bold uppercase tracking-[0.18em] text-[#ff9292]">
+                    Satark Saathi signature feature
+                  </p>
+                  <h2
+                    id="golden-hour-title"
+                    className="mt-5 font-serif text-5xl font-black italic leading-[0.9] tracking-[-0.06em] sm:text-7xl"
+                  >
+                    THE
+                    <span className="block text-[#ff9292]">GOLDEN</span>
+                    HOUR
+                  </h2>
+                  <p className="mt-5 max-w-md text-sm leading-6 text-slate-200">
+                    Already sent money, shared an OTP, or installed a
+                    suspicious app? Move from panic to a clear, guided response
+                    built around what happened.
+                  </p>
+                </div>
+
+                <div className="mt-8 border-t border-white/20 pt-5">
+                  <p className="font-mono text-[9px] font-bold uppercase tracking-[0.15em] text-slate-300">
+                    National cyber fraud helpline
+                  </p>
+                  <a
+                    href="tel:1930"
+                    className="mt-1 inline-flex items-center gap-3 text-[#ff9292] hover:text-white focus-visible:text-white"
+                  >
+                    <span className="font-mono text-6xl font-black leading-none tracking-[-0.06em] sm:text-7xl">
+                      1930
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-white">
+                      <PhoneCall className="h-4 w-4" />
+                      Call now
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </span>
+                  </a>
+                  <Button
+                    size="lg"
+                    variant="destructive"
+                    className="mt-5 h-12 w-full justify-between rounded-md px-5 sm:w-auto"
+                    asChild
+                  >
+                    <Link href="/cases/new">
+                      <span className="inline-flex items-center gap-2">
+                        <Clock3 className="h-4 w-4" />
+                        Open the recovery guide
+                      </span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+                  </Button>
+                </div>
+              </div>
+
+              <div className="bg-[#f7f8fa] p-5 text-[#12253c] sm:p-8">
+                <p className="font-mono text-[10px] font-bold uppercase tracking-[0.16em] text-[#0f4c81]">
+                  A field guide for the next steps
+                </p>
+                <ol className="mt-3 divide-y divide-slate-300 border-y border-slate-300">
+                  {GOLDEN_HOUR_STEPS.map((step) => {
+                    const Icon = step.icon;
+                    return (
+                      <li
+                        key={step.number}
+                        className="grid gap-3 py-4 sm:grid-cols-[auto_1fr] sm:gap-4"
+                      >
+                        <div className="flex items-center gap-3 sm:block">
+                          <span className="font-mono text-2xl font-black text-[#d71920]">
+                            {step.number}
+                          </span>
+                          <Icon
+                            aria-hidden="true"
+                            className="h-4 w-4 text-[#0f4c81] sm:mt-2"
+                          />
+                        </div>
+                        <div>
+                          <p className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#d71920]">
+                            {step.label}
+                          </p>
+                          <h3 className="mt-1 font-serif text-lg font-bold">
+                            {step.title}
+                          </h3>
+                          <p className="mt-1 text-xs leading-5 text-slate-600">
+                            {step.detail}
+                          </p>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+                <p className="mt-4 text-[10px] leading-4 text-slate-500">
+                  Fast reporting can help the response, but timing does not
+                  guarantee that funds can be recovered. Official channels make
+                  the final decisions.
+                </p>
+              </div>
             </div>
           </div>
         </section>
