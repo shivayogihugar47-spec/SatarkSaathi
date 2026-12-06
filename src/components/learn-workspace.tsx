@@ -217,6 +217,11 @@ export function LearnWorkspace({
     setCurrentDrill(null);
     setDrillResult(null);
     setDrillError(null);
+    fetch("/api/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language: nextLanguage }),
+    }).catch(() => {});
   }
 
   async function handleGenerateDrill() {

@@ -41,7 +41,7 @@ export function AuthForm({ mode }: AuthFormProps) {
       setError("Please enter your full name (at least 2 characters).");
       return;
     }
-    if (!email.includes("@")) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       setError("Please enter a valid email address.");
       return;
     }

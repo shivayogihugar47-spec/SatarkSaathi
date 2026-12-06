@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Clock,
   Upload,
@@ -108,6 +108,14 @@ export function NewCaseWizard({ language, linkedScan }: NewCaseWizardProps) {
   // Extraction source
   const [alertText, setAlertText] = useState("");
   const [images, setImages] = useState<UploadedImage[]>([]);
+
+  // Track the latest images so we only revoke object URLs on unmount.
+  // Removed images are revoked explicitly in removeImage().
+  const imagesRef = useRef(images);
+  useEffect(() => {
+    imagesRef.current = images;
+  }, [images]);
+
   const [extracting, setExtracting] = useState(false);
   const [extractError, setExtractError] = useState<string | null>(null);
   const [extractionDone, setExtractionDone] = useState(false);
@@ -123,11 +131,11 @@ export function NewCaseWizard({ language, linkedScan }: NewCaseWizardProps) {
 
   useEffect(() => {
     return () => {
-      for (const img of images) {
+      for (const img of imagesRef.current) {
         URL.revokeObjectURL(img.previewUrl);
       }
     };
-  }, [images]);
+  }, []);
 
   function setAnswer(name: string, value: string) {
     setAnswers((prev) => ({ ...prev, [name]: value }));

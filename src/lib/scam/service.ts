@@ -1,6 +1,13 @@
 import { and, count, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { cases, caseSteps, reportedIdentifiers, scans, userSettings } from "@/db/schema";
+import {
+  cases,
+  caseSteps,
+  identifierReports,
+  reportedIdentifiers,
+  scans,
+  userSettings,
+} from "@/db/schema";
 import { normalizeCaseExtracted } from "@/lib/cases/types";
 import type {
   ExtractedIdentifier,
@@ -44,6 +51,7 @@ export async function lookupReportedIdentifiers(
 }
 
 export async function recordReportedIdentifiers(
+  userId: string,
   items: Array<{ kind: IdentifierKind; valueNormalized: string }>
 ): Promise<IdentifierReportMatch[]> {
   if (items.length === 0) return [];
@@ -63,6 +71,26 @@ export async function recordReportedIdentifiers(
   );
 
   for (const item of deduped) {
+    // Each user contributes at most once per identifier: record their report
+    // first, and only bump the shared community count when it is brand new.
+    const insertedReports = await db
+      .insert(identifierReports)
+      .values({
+        userId,
+        kind: item.kind,
+        valueNormalized: item.valueNormalized,
+      })
+      .onConflictDoNothing({
+        target: [
+          identifierReports.userId,
+          identifierReports.kind,
+          identifierReports.valueNormalized,
+        ],
+      })
+      .returning({ id: identifierReports.id });
+
+    const isFirstReportByUser = insertedReports.length > 0;
+
     await db
       .insert(reportedIdentifiers)
       .values({
@@ -74,10 +102,14 @@ export async function recordReportedIdentifiers(
       })
       .onConflictDoUpdate({
         target: [reportedIdentifiers.kind, reportedIdentifiers.valueNormalized],
-        set: {
-          reportCount: sql`${reportedIdentifiers.reportCount} + 1`,
-          lastSeen: now,
-        },
+        set: isFirstReportByUser
+          ? {
+              reportCount: sql`${reportedIdentifiers.reportCount} + 1`,
+              lastSeen: now,
+            }
+          : {
+              lastSeen: now,
+            },
       });
   }
 

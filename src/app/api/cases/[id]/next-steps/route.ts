@@ -3,6 +3,7 @@ import { z } from "zod";
 import crypto from "crypto";
 import { getServerSession } from "@/lib/auth-helpers";
 import { getUserCaseDetail } from "@/lib/cases/service";
+import { checkAndConsumeLlmRateLimit } from "@/lib/rate-limit";
 import {
   getIncidentConfig,
   getCaseHeadline,
@@ -104,9 +105,27 @@ export async function POST(
   }
 
   const { id } = await params;
+  if (!z.string().uuid().safeParse(id).success) {
+    return NextResponse.json({ error: "Invalid case id" }, { status: 400 });
+  }
+
   const detail = await getUserCaseDetail(session.user.id, id);
   if (!detail) {
     return NextResponse.json({ error: "Case not found" }, { status: 404 });
+  }
+
+  const rateLimit = await checkAndConsumeLlmRateLimit(
+    session.user.id,
+    "cases_next_steps"
+  );
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: `Hourly limit reached (${rateLimit.limit}/hour). Please try again later.`,
+        rateLimit,
+      },
+      { status: 429 }
+    );
   }
 
   const { caseRecord, steps, linkedScan } = detail;

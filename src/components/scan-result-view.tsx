@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -70,6 +70,13 @@ export function ScanResultView({
 
   const [checkedSteps, setCheckedSteps] = useState<Record<number, boolean>>({});
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
   const [exposureChoice, setExposureChoice] = useState<"none" | "no" | null>(null);
   const [selectedIds, setSelectedIds] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
@@ -105,7 +112,8 @@ export function ScanResultView({
     try {
       await navigator.clipboard.writeText(ai.safe_reply);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       // Clipboard fallback ignored if blocked
     }

@@ -3,6 +3,7 @@ import {
   INCIDENT_TYPES,
   INCIDENT_TYPE_CONFIGS,
   getIncidentConfig,
+  type IncidentContext,
 } from "./incident-types";
 import { SUPPORTED_LANGUAGES } from "./scam/types";
 
@@ -65,4 +66,59 @@ describe("incident-type configs", () => {
       }
     }
   });
+
+  it("renders every step, evidence section, and escalation builder for every language", () => {
+    for (const type of INCIDENT_TYPES) {
+      const cfg = INCIDENT_TYPE_CONFIGS[type];
+
+      // Fill every declared field so builders take their "value present" paths.
+      const answers: Record<string, string> = {};
+      for (const field of cfg.fields) {
+        answers[field.name] =
+          field.type === "select"
+            ? field.options?.[0]?.value ?? "sample"
+            : field.type === "number"
+              ? "5000"
+              : "sample value";
+      }
+
+      const ctx: IncidentContext = {
+        incidentType: type,
+        answers,
+        paidAtIso: "2026-01-02T03:04:05.000Z",
+        rawSourceText: "SMS: Your KYC is expiring, pay now at sbi-kyc-update.xyz",
+        phoneNumbers: ["+919820411290"],
+        domains: ["sbi-kyc-update.xyz"],
+        caseId: "11111111-1111-4111-8111-111111111111",
+        createdAtIso: "2026-01-02T03:04:05.000Z",
+        steps: cfg.steps.map((step, index) => ({
+          stepKey: step.stepKey,
+          title: pick(step.title, "en"),
+          done: index === 0,
+          doneAt: index === 0 ? "2026-01-02T03:04:05.000Z" : null,
+        })),
+        language: "en",
+      };
+
+      for (const lang of SUPPORTED_LANGUAGES) {
+        for (const step of cfg.steps) {
+          const blocks = step.build(ctx, lang);
+          expect(Array.isArray(blocks), `${type}.${step.stepKey}.build`).toBe(true);
+          expect(blocks.length, `${type}.${step.stepKey}.build empty`).toBeGreaterThan(0);
+        }
+
+        for (const section of cfg.evidenceSections) {
+          const blocks = section.build(ctx, lang);
+          expect(Array.isArray(blocks), `${type}.${section.key}.build`).toBe(true);
+        }
+
+        const escalation = cfg.escalation(ctx, lang);
+        expect(Array.isArray(escalation), `${type}.escalation`).toBe(true);
+      }
+    }
+  });
 });
+
+function pick(text: { en: string; hi: string; kn: string }, language: "en" | "hi" | "kn") {
+  return text[language] || text.en;
+}

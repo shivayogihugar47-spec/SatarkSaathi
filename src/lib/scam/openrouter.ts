@@ -168,9 +168,12 @@ async function callOpenRouterJsonOnce<S extends z.ZodTypeAny>(params: {
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => "");
+      console.error(
+        `[openrouter] request failed (HTTP ${response.status}): ${errorText.slice(0, 500)}`
+      );
       return {
         ok: false,
-        reason: `OpenRouter HTTP ${response.status}: ${errorText.slice(0, 200)}`,
+        reason: `OpenRouter request failed (HTTP ${response.status}).`,
       };
     }
 
@@ -192,17 +195,22 @@ async function callOpenRouterJsonOnce<S extends z.ZodTypeAny>(params: {
     const parsedJson = JSON.parse(cleanedJson);
     const validated = params.zodSchema.safeParse(parsedJson);
     if (!validated.success) {
+      console.error(
+        "[openrouter] schema validation failed:",
+        validated.error.issues
+      );
       return {
         ok: false,
-        reason: `Schema validation failed: ${validated.error.issues[0]?.message ?? "invalid shape"}`,
+        reason: "Model response did not match the expected schema.",
       };
     }
 
     return { ok: true, data: validated.data };
   } catch (err) {
+    console.error("[openrouter] request error:", err);
     return {
       ok: false,
-      reason: err instanceof Error ? err.message : "OpenRouter request failed",
+      reason: "OpenRouter request failed.",
     };
   } finally {
     clearTimeout(timeout);
@@ -356,20 +364,25 @@ export async function analyzeWithOpenRouter(params: {
     `Deterministic Rule Engine Findings (${params.ruleFindings.length}):`,
     params.ruleFindings.length > 0
       ? params.ruleFindings
-          .map(
-            (f) =>
-              `- [${f.severity.toUpperCase()}] ${f.title}: ${f.detail}${f.matched ? ` (matched: "${f.matched}")` : ""}`
-          )
+          .map((f) => {
+            // `matched` is a substring of untrusted user content, so escape
+            // it before placing it in the trusted section of the prompt.
+            const matched = f.matched
+              ? ` (matched, untrusted: "${escapeUntrustedDelimiters(f.matched, nonce)}")`
+              : "";
+            return `- [${f.severity.toUpperCase()}] ${f.title}: ${f.detail}${matched}`;
+          })
           .join("\n")
       : "- None triggered",
     "",
     `Community Reported Identifiers (${params.identifiers.length}):`,
     params.identifiers.length > 0
       ? params.identifiers
-          .map(
-            (id) =>
-              `- ${id.kind}: ${id.valueNormalized} -> reported ${id.reportCount} time(s) by Satark Saathi users`
-          )
+          .map((id) => {
+            // Identifier values are user-reported community data — untrusted.
+            const value = escapeUntrustedDelimiters(id.valueNormalized, nonce);
+            return `- ${id.kind}: ${value} -> reported ${id.reportCount} time(s) by Satark Saathi users`;
+          })
           .join("\n")
       : "- None extracted yet from text/URL (check images if uploaded)",
   ].join("\n");

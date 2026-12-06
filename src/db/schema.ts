@@ -138,6 +138,28 @@ export const reportedIdentifiers = pgTable(
   ]
 );
 
+// One row per (user, identifier) report so a single user can only ever
+// contribute once to the shared `reportCount` for a given identifier.
+export const identifierReports = pgTable(
+  "identifier_reports",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: identifierKindEnum("kind").notNull(),
+    valueNormalized: text("value_normalized").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("identifier_reports_user_kind_val_uidx").on(
+      table.userId,
+      table.kind,
+      table.valueNormalized
+    ),
+  ]
+);
+
 export const userSettings = pgTable("user_settings", {
   userId: text("user_id")
     .primaryKey()

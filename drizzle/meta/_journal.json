@@ -15,6 +15,13 @@
       "when": 1796535106851,
       "tag": "0001_little_brother_voodoo",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796556288699,
+      "tag": "0002_daily_eternity",
+      "breakpoints": true
     }
   ]
 }
