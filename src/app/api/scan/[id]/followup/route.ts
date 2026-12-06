@@ -5,6 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { scans } from "@/db/schema";
 import { getServerSession } from "@/lib/auth-helpers";
+import { checkAndConsumeLlmRateLimit } from "@/lib/rate-limit";
 import { callOpenRouterJson, escapeUntrustedDelimiters } from "@/lib/scam/openrouter";
 import type { StoredScanResult } from "@/lib/scam/types";
 
@@ -71,6 +72,10 @@ export async function POST(
   }
 
   const { id } = await params;
+  if (!z.string().uuid().safeParse(id).success) {
+    return NextResponse.json({ error: "Invalid scan id" }, { status: 400 });
+  }
+
   const db = getDb();
   const [scanRow] = await db
     .select()
@@ -80,6 +85,20 @@ export async function POST(
 
   if (!scanRow) {
     return NextResponse.json({ error: "Scan not found" }, { status: 404 });
+  }
+
+  const rateLimit = await checkAndConsumeLlmRateLimit(
+    session.user.id,
+    "scan_followup"
+  );
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      {
+        error: `Hourly limit reached (${rateLimit.limit}/hour). Please try again later.`,
+        rateLimit,
+      },
+      { status: 429 }
+    );
   }
 
   const result = scanRow.result as StoredScanResult;

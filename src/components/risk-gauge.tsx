@@ -64,7 +64,7 @@ export function RiskGauge({ score, verdict, label }: RiskGaugeProps) {
         </svg>
         <div className="absolute inset-x-0 bottom-1 flex flex-col items-center">
           <span className={`text-3xl font-bold tabular-nums ${textColor}`}>
-            {clamped}
+            {Math.round(animatedScore)}
           </span>
           <span className="text-[11px] font-medium uppercase tracking-wider text-slate-500">
             {label} / 100

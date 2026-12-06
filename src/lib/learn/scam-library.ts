@@ -347,10 +347,13 @@ const FALLBACK_DRILLS: Array<QuizLlmOutput & { lang: SupportedLanguage }> = [
 ];
 
 function getQuizSigningSecret(): string {
-  return (
-    process.env.BETTER_AUTH_SECRET ||
-    "satark-saathi-dev-quiz-signing-fallback-secret-change-me"
-  );
+  const secret = process.env.BETTER_AUTH_SECRET?.trim();
+  if (!secret) {
+    throw new Error(
+      "BETTER_AUTH_SECRET must be configured to sign quiz tokens."
+    );
+  }
+  return secret;
 }
 
 export interface SignedQuizPayload {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   FileText,
   Link2,
@@ -76,6 +76,13 @@ export function ScanWorkspace({
   const [url, setUrl] = useState("");
   const [images, setImages] = useState<UploadedImage[]>([]);
 
+  // Track the latest images so we only revoke object URLs on unmount.
+  // Removed images are revoked explicitly in removeImage().
+  const imagesRef = useRef(images);
+  useEffect(() => {
+    imagesRef.current = images;
+  }, [images]);
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeScan, setActiveScan] = useState<ScanRecordView | null>(
@@ -89,11 +96,11 @@ export function ScanWorkspace({
 
   useEffect(() => {
     return () => {
-      for (const img of images) {
+      for (const img of imagesRef.current) {
         URL.revokeObjectURL(img.previewUrl);
       }
     };
-  }, [images]);
+  }, []);
 
   async function handleLanguageChange(nextLang: SupportedLanguage) {
     setLanguage(nextLang);

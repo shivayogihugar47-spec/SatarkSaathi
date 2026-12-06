@@ -4,43 +4,18 @@ import { getDb } from "@/db";
 
 export const dynamic = "force-dynamic";
 
+// Minimal liveness probe: intentionally does not reveal database or LLM
+// configuration state to unauthenticated callers.
 export async function GET() {
   const timestamp = new Date().toISOString();
-  const llmConfigured = Boolean(process.env.OPENROUTER_API_KEY?.trim());
-  const dbConfigured = Boolean(process.env.DATABASE_URL?.trim());
-
-  if (!dbConfigured) {
-    return NextResponse.json(
-      {
-        ok: false,
-        status: "degraded",
-        database: "unconfigured",
-        llmConfigured,
-        timestamp,
-      },
-      { status: 503 }
-    );
-  }
 
   try {
     const db = getDb();
     await db.execute(sql`SELECT 1`);
-    return NextResponse.json({
-      ok: true,
-      status: "healthy",
-      database: "connected",
-      llmConfigured,
-      timestamp,
-    });
+    return NextResponse.json({ ok: true, status: "healthy", timestamp });
   } catch {
     return NextResponse.json(
-      {
-        ok: false,
-        status: "unhealthy",
-        database: "error",
-        llmConfigured,
-        timestamp,
-      },
+      { ok: false, status: "unhealthy", timestamp },
       { status: 503 }
     );
   }

@@ -64,7 +64,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const updated = await recordReportedIdentifiers(verifiedItems);
+  const updated = await recordReportedIdentifiers(
+    session.user.id,
+    verifiedItems
+  );
 
   // Also reflect updated report counts in this user's scan snapshot
   const updatedMap = new Map(

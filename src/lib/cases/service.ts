@@ -1,4 +1,4 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import { getDb } from "@/db";
 import { cases, caseSteps, scans } from "@/db/schema";
 import {
@@ -151,7 +151,7 @@ export async function createGoldenHourCase(
     }
 
     if (toReport.length > 0) {
-      await recordReportedIdentifiers(toReport).catch(() => {});
+      await recordReportedIdentifiers(userId, toReport).catch(() => {});
     }
   }
 
@@ -171,23 +171,30 @@ export async function getUserCasesWithProgress(userId: string) {
 
   if (userCases.length === 0) return [];
 
-  const results = await Promise.all(
-    userCases.map(async (c) => {
-      const steps = await db
-        .select()
-        .from(caseSteps)
-        .where(eq(caseSteps.caseId, c.id));
-      const doneCount = steps.filter((s) => s.done).length;
-      return {
-        ...normalizeRow(c),
-        steps,
-        doneCount,
-        totalSteps: steps.length,
-      };
-    })
-  );
+  // Fetch all steps for these cases in a single query instead of one per case.
+  const caseIds = userCases.map((c) => c.id);
+  const allSteps = await db
+    .select()
+    .from(caseSteps)
+    .where(inArray(caseSteps.caseId, caseIds));
 
-  return results;
+  const stepsByCase = new Map<string, (typeof allSteps)[number][]>();
+  for (const step of allSteps) {
+    const list = stepsByCase.get(step.caseId);
+    if (list) list.push(step);
+    else stepsByCase.set(step.caseId, [step]);
+  }
+
+  return userCases.map((c) => {
+    const steps = stepsByCase.get(c.id) ?? [];
+    const doneCount = steps.filter((s) => s.done).length;
+    return {
+      ...normalizeRow(c),
+      steps,
+      doneCount,
+      totalSteps: steps.length,
+    };
+  });
 }
 
 export async function getUserCaseDetail(userId: string, caseId: string) {

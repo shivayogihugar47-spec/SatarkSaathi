@@ -12,12 +12,12 @@ export default async function CaseDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { id } = await params;
   const session = await getServerSession();
   if (!session?.user) {
-    redirect("/sign-in?callbackUrl=/cases");
+    redirect(`/sign-in?callbackUrl=/cases/${id}`);
   }
 
-  const { id } = await params;
   const [detail, language] = await Promise.all([
     getUserCaseDetail(session.user.id, id),
     getUserLanguageSetting(session.user.id),

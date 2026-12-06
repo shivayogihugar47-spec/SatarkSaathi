@@ -1319,8 +1319,11 @@ export const INCIDENT_TYPE_CONFIGS: Record<IncidentType, IncidentTypeConfig> = {
   threats_extortion: makeThreatsExtortionConfig(),
 };
 
-export function getIncidentConfig(type: IncidentType): IncidentTypeConfig {
-  return INCIDENT_TYPE_CONFIGS[type] ?? INCIDENT_TYPE_CONFIGS.money_lost;
+export function getIncidentConfig(type: string): IncidentTypeConfig {
+  return (
+    (INCIDENT_TYPE_CONFIGS as Record<string, IncidentTypeConfig>)[type] ??
+    INCIDENT_TYPE_CONFIGS.money_lost
+  );
 }
 
 export function getIncidentLabel(
